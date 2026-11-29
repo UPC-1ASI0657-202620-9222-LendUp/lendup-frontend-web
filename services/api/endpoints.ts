@@ -29,7 +29,7 @@ export const endpoints = {
     },
     search: { method: 'GET', path: '/objetos' },
     detail: { method: 'GET', path: '/objetos/{id}' },
-    terms: { method: 'GET', path: '/terminos' },
+    terms: { method: 'GET', path: '/documentos/terminos' },
   },
   requests: {
     createRequest: { method: 'POST', path: '/solicitudes' },
