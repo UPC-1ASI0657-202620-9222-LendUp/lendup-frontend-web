@@ -454,7 +454,6 @@ export function useLendUp() {
       const result = await identityService.register({
         correo_institucional: data.email,
         nombre: data.name,
-        universidad: data.universityId,
         campus: data.campus,
         carrera: data.career,
         ciclo: Number(data.cycle),
