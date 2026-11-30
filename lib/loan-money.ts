@@ -17,13 +17,19 @@ export function withMoneyFromTransactions(
           transaction.status,
         ),
     );
+  // A retention by an incident wins over the return of the rest: the guarantee was applied.
+  const applied =
+    done('GUARANTEE_PARTIAL_CAPTURE') || done('GUARANTEE_CAPTURE');
+  const returned = done('GUARANTEE_RELEASE');
   return {
     ...loan,
     paymentStatus: done('RENTAL_RELEASE') ? 'RELEASED' : loan.paymentStatus,
-    guaranteeStatus: done('GUARANTEE_RELEASE')
-      ? 'RELEASED'
-      : done('GUARANTEE_PARTIAL_CAPTURE')
+    guaranteeStatus: applied
+      ? returned
         ? 'PARTIALLY_CAPTURED'
+        : 'CAPTURED'
+      : returned
+        ? 'RELEASED'
         : loan.guaranteeStatus,
   };
 }
