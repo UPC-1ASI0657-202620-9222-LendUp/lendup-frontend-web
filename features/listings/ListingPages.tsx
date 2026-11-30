@@ -711,7 +711,6 @@ export function MyItemsPage() {
           </Button>
         }
       />
-      <p className="muted small">{t('myItems.activeOnly')}</p>
       <Feedback result={result} />
       {items.length ? (
         <ul className="my-items-list">
@@ -816,7 +815,7 @@ export function MyItemsPage() {
       ) : (
         <EmptyState
           title={t('myItems.noActiveTitle')}
-          description={t('myItems.activeOnly')}
+          description={t('myItems.description')}
           action={t('myItems.publishFirst')}
           href="/my-items/new"
         />
