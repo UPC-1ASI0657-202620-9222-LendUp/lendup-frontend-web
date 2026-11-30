@@ -22,16 +22,19 @@ export type CatalogFilters = {
 async function withImages(
   rows: BackendRow[],
   signal?: AbortSignal,
+  own = false,
 ): Promise<BackendRow[]> {
   return Promise.all(
     rows.map(async (row) => {
       try {
         const imagenes = await gatewayRequest<BackendRow[]>(
-          endpoints.catalog.images,
+          own
+            ? endpoints.catalog.ownImages
+            : endpoints.catalog.images,
           {
             params: { id: typeof row.id === 'string' ? row.id : '' },
             signal,
-            public: true,
+            public: !own,
           },
         );
         return { ...row, imagenes };
@@ -56,6 +59,7 @@ export const backendCatalogService = {
     withImages(
       await gatewayRequest<BackendRow[]>(endpoints.catalog.mine, { signal }),
       signal,
+      true,
     ),
   // Públicas + propias (las pausadas solo aparecen en /mis-publicaciones).
   listings: async (signal?: AbortSignal) => {
