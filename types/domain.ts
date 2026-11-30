@@ -243,6 +243,9 @@ export interface EvidenceAnalysis {
   status: AnalysisStatus;
   findings?: AnalysisFindingCode[];
   confidence?: 'LOW' | 'MODERATE' | 'HIGH';
+  /** Texto del servicio de IA (Gemini). */
+  summary?: string;
+  differences?: string[];
   updatedAt: string;
 }
 export interface LoanExtension {

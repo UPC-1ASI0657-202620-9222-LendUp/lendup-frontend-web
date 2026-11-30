@@ -262,7 +262,25 @@ export function AnalysisPanel({
           <strong>{t('analysis.title')}</strong>
           <StatusBadge kind="analysis" status={status} />
         </div>
-        {status === 'SUCCESS' && analysis?.findings ? (
+        {status === 'SUCCESS' && (analysis?.summary || analysis?.differences) ? (
+          <div className="ai-findings">
+            {analysis.summary && <p>{analysis.summary}</p>}
+            {analysis.differences && analysis.differences.length > 0 && (
+              <ul>
+                {analysis.differences.map((difference) => (
+                  <li key={difference}>{difference}</li>
+                ))}
+              </ul>
+            )}
+            {analysis.confidence && (
+              <p className="muted">
+                {t('analysis.confidence', {
+                  level: t(`analysis.confidenceLevels.${analysis.confidence}`),
+                })}
+              </p>
+            )}
+          </div>
+        ) : status === 'SUCCESS' && analysis?.findings ? (
           <ul className="ai-findings">
             {analysis.findings.map((finding) => (
               <li key={finding}>{t(`analysis.findings.${finding}`)}</li>
