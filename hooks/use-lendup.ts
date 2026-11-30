@@ -758,6 +758,18 @@ export function useLendUp() {
   ) => {
     const loan = loans.find((item) => item.reservationId === reservationId);
     if (!loan) return failure();
+  
+    const hasPhoto = evidence.some(
+      (item) => item.file?.type.startsWith('image/'),
+    );
+  
+    if (!hasPhoto) {
+      return failure(
+        'common.requestFailed',
+        'Debes adjuntar al menos una fotografía de la entrega.',
+      );
+    }
+  
     try {
       for (const item of evidence.filter((entry) => entry.file)) {
         await evidenceService.upload(loan.id, 'ENTREGA', item.file!, item.id);
@@ -796,6 +808,17 @@ export function useLendUp() {
     notes: string,
     evidence: Evidence[],
   ) => {
+    const hasPhoto = evidence.some(
+      (item) => item.file?.type.startsWith('image/'),
+    );
+  
+    if (!hasPhoto) {
+      return failure(
+        'common.requestFailed',
+        'Debes adjuntar al menos una fotografía de la devolución.',
+      );
+    }
+  
     try {
       for (const item of evidence.filter((entry) => entry.file)) {
         await evidenceService.upload(loanId, 'DEVOLUCION', item.file!, item.id);
