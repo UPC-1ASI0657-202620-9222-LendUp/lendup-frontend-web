@@ -11,11 +11,40 @@ const CHECKOUT_HOSTS = [
   'mercadopago.com.br',
 ];
 
-export function isTrustedCheckoutUrl(value: unknown): value is string {
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * With MERCADOPAGO_MODE=simulado, lendup-payments-service returns its own checkout page instead of
+ * Mercado Pago's. It is followed only when it is that page on the configured API gateway.
+ */
+function isGatewaySimulator(url: URL, gatewayUrl: string): boolean {
+  try {
+    const gateway = new URL(gatewayUrl);
+    const secure =
+      url.protocol === 'https:' ||
+      (url.protocol === 'http:' && LOCAL_HOSTS.includes(url.hostname));
+    const base = gateway.pathname.replace(/\/+$/, '');
+    const prefix = `${base}/simulador/mercado-pago/checkout/`;
+    return (
+      secure &&
+      url.origin === gateway.origin &&
+      url.pathname.startsWith(prefix) &&
+      !url.pathname.slice(prefix.length).includes('/')
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isTrustedCheckoutUrl(
+  value: unknown,
+  gatewayUrl?: string,
+): value is string {
   if (typeof value !== 'string' || !value) return false;
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();
+    if (gatewayUrl && isGatewaySimulator(url, gatewayUrl)) return true;
     return (
       url.protocol === 'https:' &&
       CHECKOUT_HOSTS.some(
