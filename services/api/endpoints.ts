@@ -97,6 +97,10 @@ export const endpoints = {
     upload: { method: 'POST', path: '/prestamos/{id}/evidencias' },
     loanEvidence: { method: 'GET', path: '/prestamos/{id}/evidencias' },
     analysis: { method: 'POST', path: '/prestamos/{id}/analisis-evidencias' },
+    analysisResult: {
+      method: 'GET',
+      path: '/prestamos/{id}/analisis-evidencias/{subid}',
+    },
     incidents: { method: 'GET', path: '/incidencias' },
     incidentStatement: { method: 'POST', path: '/incidencias/{id}/descargo' },
     incidentReview: {
