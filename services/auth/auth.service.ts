@@ -9,6 +9,7 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { firebaseAuth, firebaseConfigured } from '@/services/auth/firebase';
+import { sendResetWithFallback } from '@/lib/password-reset';
 
 export class AuthConfigurationError extends Error {
   constructor() {
@@ -51,9 +52,13 @@ export const authService = {
   },
   /** Firebase sends the reset link; the link returns the student to the login page. */
   sendPasswordReset: async (email: string) =>
-    sendPasswordResetEmail(auth(), email, {
-      url: window.location.origin + '/login',
-    }),
+    sendResetWithFallback((withReturnLink) =>
+      withReturnLink
+        ? sendPasswordResetEmail(auth(), email, {
+            url: window.location.origin + '/login',
+          })
+        : sendPasswordResetEmail(auth(), email),
+    ),
   logout: async () => signOut(auth()),
   idToken: async (forceRefresh = false) =>
     firebaseAuth?.currentUser?.getIdToken(forceRefresh) ?? null,

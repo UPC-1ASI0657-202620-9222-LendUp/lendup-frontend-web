@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { passwordResetOutcome } from '../lib/password-reset.ts';
+import {
+  passwordResetOutcome,
+  sendResetWithFallback,
+} from '../lib/password-reset.ts';
 
 test('a sent reset link reports success', () => {
   assert.deepEqual(passwordResetOutcome(), {
@@ -36,4 +39,25 @@ test('any other error falls back to the generic failure', () => {
     ok: false,
     message: 'common.requestFailed',
   });
+});
+
+test('an unauthorized return link retries without it, so the email is still sent', async () => {
+  const calls: boolean[] = [];
+  await sendResetWithFallback(async (withReturnLink) => {
+    calls.push(withReturnLink);
+    if (withReturnLink) throw { code: 'auth/unauthorized-continue-uri' };
+  });
+  assert.deepEqual(calls, [true, false]);
+});
+
+test('other errors are not retried', async () => {
+  const calls: boolean[] = [];
+  await assert.rejects(
+    sendResetWithFallback(async (withReturnLink) => {
+      calls.push(withReturnLink);
+      throw { code: 'auth/too-many-requests' };
+    }),
+    { code: 'auth/too-many-requests' },
+  );
+  assert.deepEqual(calls, [true]);
 });
