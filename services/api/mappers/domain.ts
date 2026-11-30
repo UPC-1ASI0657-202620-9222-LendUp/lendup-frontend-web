@@ -73,7 +73,12 @@ export function mapCurrentStudent(dto: CurrentStudentDto): User {
         : text(dto.usuario, 'estado_verificacion') === 'PENDIENTE'
           ? 'PENDING'
           : 'UNVERIFIED',
-    role: text(dto.usuario, 'rol_id') === roleIds.admin ? 'ADMIN' : 'STUDENT',
+    // Identidad responde el rol por nombre (rol); rol_id queda para respuestas antiguas.
+    role:
+      text(dto.usuario, 'rol') === 'ADMINISTRADOR' ||
+      text(dto.usuario, 'rol_id') === roleIds.admin
+        ? 'ADMIN'
+        : 'STUDENT',
     accountStatus: 'ACTIVE',
   };
 }
