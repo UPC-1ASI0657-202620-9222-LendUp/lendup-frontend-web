@@ -15,6 +15,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { authService } from '@/services/auth/auth.service';
 import { passwordResetOutcome } from '@/lib/password-reset';
 import { withLoanEvidence } from '@/lib/loan-evidence';
+import { withMoneyFromTransactions } from '@/lib/loan-money';
 import { backendCatalogService } from '@/services/catalog-api.service';
 import { evidenceService } from '@/services/evidence.service';
 import { identityService } from '@/services/identity.service';
@@ -373,6 +374,9 @@ export function useLendUp() {
   const transactions = transactionQueries.flatMap((query) =>
     (query.data ?? []).map((row) => mapTransaction(row, currentUser?.id ?? '')),
   );
+  const settledLoans = loans.map((loan) =>
+    withMoneyFromTransactions(loan, transactions),
+  );
   const termsAccepted = Boolean(
     termsQuery.data?.version_terminos &&
     termsQuery.data?.version_descargo &&
@@ -407,7 +411,7 @@ export function useLendUp() {
       listings,
       requests,
       reservations,
-      loans,
+      loans: settledLoans,
       incidents,
       analyses: [],
       ratings,
@@ -426,7 +430,7 @@ export function useLendUp() {
       listings,
       requests,
       reservations,
-      loans,
+      settledLoans,
       incidents,
       ratings,
       notificationsQuery.data,
