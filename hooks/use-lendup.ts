@@ -341,7 +341,7 @@ export function useLendUp() {
     })),
   });
   const transactionQueries = useQueries({
-    queries: loans.map((loan) => ({
+    queries: (currentUser?.role === 'ADMIN' ? [] : loans).map((loan) => ({
       queryKey: ['transactions', loan.id],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         backendPaymentsService.transactions(loan.id, signal),
@@ -936,16 +936,21 @@ export function useLendUp() {
     hydrated: ready && (!firebaseUser || !meQuery.isLoading),
     listingsLoading: enabled && listingsQuery.isLoading,
     dataLoading:
-      enabled &&
-      [
-        listingsQuery,
-        requestsQuery,
-        reservationsQuery,
-        loansQuery,
-        adminIncidentsQuery,
-        incidentDetailQuery,
-        ...transactionQueries,
-      ].some((query) => query.isLoading),
+    enabled &&
+    (currentUser?.role === 'ADMIN'
+      ? [
+          adminIncidentsQuery,
+          incidentDetailQuery,
+        ].some((query) => query.isLoading)
+      : [
+          listingsQuery,
+          requestsQuery,
+          reservationsQuery,
+          loansQuery,
+          adminIncidentsQuery,
+          incidentDetailQuery,
+          ...transactionQueries,
+        ].some((query) => query.isLoading)),
     profileMissing: Boolean(firebaseUser && isMissingProfile(meQuery.error)),
     profileError: Boolean(
       firebaseUser && meQuery.isError && !isMissingProfile(meQuery.error),
