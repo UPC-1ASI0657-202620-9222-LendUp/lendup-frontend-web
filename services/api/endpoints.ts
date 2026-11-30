@@ -31,14 +31,6 @@ export const endpoints = {
     detail: { method: 'GET', path: '/catalogo/publicaciones/{id}' },
     terms: { method: 'GET', path: '/documentos/terminos' },
   },
-    availabilityDelete: {
-      method: 'DELETE',
-      path: '/objetos/{id}/disponibilidad/{slotId}',
-    },
-    search: { method: 'GET', path: '/objetos' },
-    detail: { method: 'GET', path: '/objetos/{id}' },
-    terms: { method: 'GET', path: '/documentos/terminos' },
-  },
   requests: {
     createRequest: { method: 'POST', path: '/solicitudes' },
     list: { method: 'GET', path: '/solicitudes' },
