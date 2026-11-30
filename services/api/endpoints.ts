@@ -27,7 +27,14 @@ export const endpoints = {
       method: 'GET',
       path: '/catalogo/publicaciones/{id}/snapshot',
     },
-    images: { method: 'GET', path: '/catalogo/publicaciones/{id}/imagenes' },
+    images: {
+      method: 'GET',
+      path: '/catalogo/publicaciones/{id}/imagenes',
+    },
+    ownImages: {
+      method: 'GET',
+      path: '/catalogo/mis-publicaciones/{id}/imagenes',
+    },
     uploadImage: {
       method: 'POST',
       path: '/catalogo/publicaciones/{id}/imagenes',
