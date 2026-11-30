@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withLoanEvidence } from '../lib/loan-evidence.ts';
-import { mapLoan } from '../services/api/mappers/domain.ts';
+import { withMoneyFromTransactions } from '../lib/loan-money.ts';
+import { mapLoan, mapTransaction } from '../services/api/mappers/domain.ts';
 
 const loan = (fields: Record<string, unknown> = {}) => ({
   id: 'loan',
@@ -52,4 +53,42 @@ test('a failing evidence service leaves the loan without evidence', async () => 
   });
   assert.equal(rows.length, 1);
   assert.deepEqual(mapLoan(rows[0]).evidence, []);
+});
+
+test('the guarantee shows as returned once Pagos returned it', () => {
+  const held = mapLoan(
+    loan({
+      estado: 'FINALIZADO',
+      garantia_requerida: true,
+      garantia_constituida_en: '2026-11-30T03:31:00Z',
+      pago_tarifa_confirmado_en: '2026-11-30T03:32:00Z',
+    }),
+  );
+  assert.equal(held.guaranteeStatus, 'HELD');
+  const tx = (tipo: string, estado: string) =>
+    mapTransaction(
+      { id: tipo, prestamo_id: 'loan', tipo, estado, monto: 100 },
+      'borrower',
+    );
+  assert.equal(
+    withMoneyFromTransactions(held, [tx('DEVOLUCION_GARANTIA', 'PENDIENTE')])
+      .guaranteeStatus,
+    'HELD',
+  );
+  const settled = withMoneyFromTransactions(held, [
+    tx('DEVOLUCION_GARANTIA', 'CONFIRMADA'),
+    tx('LIBERACION_TARIFA', 'CONFIRMADA'),
+  ]);
+  assert.equal(settled.guaranteeStatus, 'RELEASED');
+  assert.equal(settled.paymentStatus, 'RELEASED');
+  // Transactions of another loan do not count.
+  assert.equal(
+    withMoneyFromTransactions(held, [
+      mapTransaction(
+        { id: 'x', prestamo_id: 'other', tipo: 'DEVOLUCION_GARANTIA', estado: 'CONFIRMADA', monto: 100 },
+        'borrower',
+      ),
+    ]).guaranteeStatus,
+    'HELD',
+  );
 });
