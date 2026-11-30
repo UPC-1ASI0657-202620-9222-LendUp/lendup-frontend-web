@@ -912,6 +912,7 @@ export function useLendUp() {
     authReady: ready,
     state,
     hydrated: ready && (!firebaseUser || !meQuery.isLoading),
+    listingsLoading: enabled && listingsQuery.isLoading,
     dataLoading:
       enabled &&
       [
