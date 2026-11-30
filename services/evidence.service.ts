@@ -33,6 +33,10 @@ export const evidenceService = {
       params: { id: loanId },
       body,
     }),
+  analysisResult: (loanId: string, analysisId: string) =>
+    gatewayRequest<BackendRow>(endpoints.evidence.analysisResult, {
+      params: { id: loanId, subid: analysisId },
+    }),
   analyze: (
     loanId: string,
     initialId: string,

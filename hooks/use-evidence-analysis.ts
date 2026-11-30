@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { evidenceService } from '@/services/evidence.service';
+import { waitForAnalysis } from '@/lib/evidence-analysis';
 import type { EvidenceAnalysis, Loan } from '@/types/domain';
 
 export function useEvidenceAnalysis(loan: Loan | undefined) {
@@ -20,12 +21,14 @@ export function useEvidenceAnalysis(loan: Loan | undefined) {
     });
     try {
       const row = await evidenceService.analyze(loan.id, initial.id, final.id);
-      setAnalysis({
-        id: String(row.id ?? ''),
-        loanId: loan.id,
-        status: String(row.estado) === 'PENDIENTE' ? 'ANALYZING' : 'SUCCESS',
-        updatedAt: String(row.solicitado_en ?? new Date().toISOString()),
-      });
+      const analysisId = String(row.id ?? '');
+      // The service answers PENDIENTE and compares in the background: read it until it finishes.
+      setAnalysis(
+        await waitForAnalysis(
+          () => evidenceService.analysisResult(loan.id, analysisId),
+          loan.id,
+        ),
+      );
     } catch {
       setAnalysis({
         id: '',
