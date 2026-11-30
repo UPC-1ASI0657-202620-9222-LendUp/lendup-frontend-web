@@ -1164,6 +1164,11 @@ export function DeliveryPage() {
   const navigate = useNavigate();
   const { state, recordDelivery } = useLendUp();
   const [evidence, setEvidence] = useState<Evidence[]>([]);
+
+  const hasPhoto = evidence.some(
+    (item) => item.file?.type.startsWith('image/'),
+  );
+  
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -1237,7 +1242,15 @@ export function DeliveryPage() {
         </section>
         <section className="panel">
           <h2>{t('delivery.evidenceTitle')}</h2>
-          <p className="muted small">{t('delivery.evidenceHint')}</p>
+          <p className="muted small">
+            Debes adjuntar al menos una fotografía del estado del objeto.
+          </p>
+          
+          {!hasPhoto && (
+            <p className="field-error">
+              Es obligatorio adjuntar una fotografía para registrar la entrega.
+            </p>
+          )}
           <EvidenceUploader
             phase="INITIAL"
             author={user}
@@ -1251,7 +1264,7 @@ export function DeliveryPage() {
       <div className="form-footer">
         <Button
           size="lg"
-          disabled={!ready}
+          disabled={!ready || !hasPhoto || submitting}
           onClick={() => setConfirmOpen(true)}
         >
           {t('delivery.confirm')}
@@ -1261,14 +1274,14 @@ export function DeliveryPage() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={t('delivery.confirmTitle')}
-        description={
-          evidence.length
-            ? t('delivery.confirmDescription', { count: evidence.length })
-            : t('delivery.confirmNoEvidence')
-        }
+        description={t('delivery.confirmDescription', {
+          count: evidence.length,
+        })}
         confirmLabel={t('delivery.confirm')}
         busy={submitting}
+        disabled={!hasPhoto || submitting}
         onConfirm={async () => {
+          if (!hasPhoto || submitting) return;
           setSubmitting(true);
           const outcome = await recordDelivery(reservation.id, evidence);
           setResult(outcome);
@@ -2168,7 +2181,12 @@ function LoanDialogs({
           )}
           description={t('loanDialogs.return.description')}
           confirmLabel={t('loanDialogs.return.confirm')}
-          disabled={notes.trim().length < 10 || !evidence.length}
+          disabled={
+            notes.trim().length < 10 ||
+            !evidence.some(
+              (item) => item.file?.type.startsWith('image/'),
+            )
+          }
           onConfirm={async () =>
             finish(
               await lendUp.recordReturn(
@@ -2193,6 +2211,14 @@ function LoanDialogs({
             onChange={setEvidence}
             label={t('loanDialogs.return.evidenceLabel')}
           />
+          
+          {!evidence.some(
+            (item) => item.file?.type.startsWith('image/'),
+          ) && (
+            <p className="field-error">
+              Es obligatorio adjuntar al menos una fotografía de la devolución.
+            </p>
+          )}
           <Field
             label={t('loanDialogs.return.notes')}
             hint={t('validation.min', { count: 10 })}
