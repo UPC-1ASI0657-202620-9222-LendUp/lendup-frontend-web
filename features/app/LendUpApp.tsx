@@ -9,6 +9,7 @@ import { NotFound } from '@/components/lendup/shared';
 import { I18nProvider, useI18n } from '@/lib/i18n';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
+  ForgotPasswordPage,
   LoginPage,
   RegisterPage,
   TermsPage,
@@ -34,6 +35,7 @@ import {
   DeliveryPage,
   LoanDetailPage,
   LoansPage,
+  PaymentReturnPage,
   RequestsPage,
   ReservationDetailPage,
   ReservationsPage,
@@ -78,6 +80,7 @@ function AppRoutes() {
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         </Route>
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -151,6 +154,7 @@ function AppRoutes() {
               />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
+              <Route path="/payments/return" element={<PaymentReturnPage />} />
             </Route>
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
