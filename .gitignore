@@ -78,8 +78,6 @@ vite.config.ts.timestamp-*
 .tern-port
 
 # Environment and credentials
-.env
-.env.*
 !.env.example
 *.pem
 
@@ -97,3 +95,4 @@ tests/e2e/reportes/html/
 tests/e2e/reportes/artefactos/
 test-results/
 playwright-report/
+config.bat
