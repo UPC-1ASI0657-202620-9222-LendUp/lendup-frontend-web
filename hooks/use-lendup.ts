@@ -341,7 +341,14 @@ export function useLendUp() {
     })),
   });
   const transactionQueries = useQueries({
-    queries: loans.map((loan) => ({
+    // Pagos solo muestra las transacciones a los participantes: el administrador no las pide.
+    queries: loans
+      .filter(
+        (loan) =>
+          loan.borrowerId === currentUser?.id ||
+          loan.lenderId === currentUser?.id,
+      )
+      .map((loan) => ({
       queryKey: ['transactions', loan.id],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         backendPaymentsService.transactions(loan.id, signal),
