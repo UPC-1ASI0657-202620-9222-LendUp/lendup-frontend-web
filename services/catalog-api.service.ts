@@ -25,6 +25,8 @@ async function withImages(
 ): Promise<BackendRow[]> {
   return Promise.all(
     rows.map(async (row) => {
+      // Catálogo solo entrega fotos de publicaciones visibles (no pausadas ni dadas de baja).
+      if (row.estado === 'PAUSADA' || row.estado === 'DADA_DE_BAJA') return row;
       try {
         const imagenes = await gatewayRequest<BackendRow[]>(
           endpoints.catalog.images,
