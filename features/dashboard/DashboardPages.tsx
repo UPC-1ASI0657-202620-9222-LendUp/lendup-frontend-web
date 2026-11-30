@@ -48,7 +48,11 @@ import {
 } from '@/components/lendup/shared';
 import { Field } from '@/components/lendup/forms';
 import { usePaymentMethodLabel } from '@/hooks/use-payment-method-label';
-import { transactionTotals } from '@/lib/transaction-totals';
+import {
+  isIncomingFor,
+  settledTransactions,
+  transactionTotals,
+} from '@/lib/transaction-totals';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { loanNextAction, transactionRoute } from '@/lib/business-rules';
 import {
@@ -734,11 +738,6 @@ const transactionTypes: TransactionType[] = [
   'EXTENSION_PAYMENT',
 ];
 
-const incomingTypes: TransactionType[] = [
-  'RENTAL_RELEASE',
-  'GUARANTEE_RELEASE',
-  'REFUND',
-];
 
 export function TransactionsPage() {
   const { t, formatMoney, formatDateTime } = useI18n();
@@ -746,7 +745,7 @@ export function TransactionsPage() {
   const [type, setType] = useState<TransactionType | ''>('');
   const [detail, setDetail] = useState<PaymentTransaction | null>(null);
   const methodLabel = usePaymentMethodLabel();
-  const mine = state.transactions
+  const mine = settledTransactions(state.transactions)
     .filter((item) => item.userId === state.currentUserId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const rows = mine.filter((item) => !type || item.type === type);
@@ -755,11 +754,17 @@ export function TransactionsPage() {
     state.loans,
     state.currentUserId ?? '',
   );
+  const incoming = (row: PaymentTransaction) =>
+    isIncomingFor(row, state.loans, state.currentUserId ?? '');
   const itemTitle = (row: PaymentTransaction) => {
     const reservation = state.reservations.find(
       (item) => item.id === row.reservationId,
     );
-    return listingById(state, reservation?.listingId)?.title ?? '—';
+    const loan = state.loans.find((item) => item.id === row.loanId);
+    return (
+      listingById(state, reservation?.listingId ?? loan?.listingId)?.title ??
+      '—'
+    );
   };
 
   const download = () => {
@@ -903,10 +908,10 @@ export function TransactionsPage() {
                     </td>
                     <td
                       data-label={t('transactions.columns.amount')}
-                      className={`numeric ${incomingTypes.includes(row.type) ? 'incoming' : ''}`}
+                      className={`numeric ${incoming(row) ? 'incoming' : ''}`}
                     >
                       <strong>
-                        {incomingTypes.includes(row.type) ? '+' : ''}
+                        {incoming(row) ? '+' : ''}
                         {formatMoney(row.amount)}
                       </strong>
                     </td>
