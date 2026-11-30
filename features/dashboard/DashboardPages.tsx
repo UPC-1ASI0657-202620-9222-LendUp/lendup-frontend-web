@@ -48,6 +48,7 @@ import {
 } from '@/components/lendup/shared';
 import { Field } from '@/components/lendup/forms';
 import { usePaymentMethodLabel } from '@/hooks/use-payment-method-label';
+import { transactionTotals } from '@/lib/transaction-totals';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { loanNextAction, transactionRoute } from '@/lib/business-rules';
 import {
@@ -749,21 +750,11 @@ export function TransactionsPage() {
     .filter((item) => item.userId === state.currentUserId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const rows = mine.filter((item) => !type || item.type === type);
-  const settled = (item: PaymentTransaction) =>
-    !['FAILED', 'CANCELLED'].includes(item.status);
-  const paid = mine
-    .filter(
-      (item) =>
-        ['RENTAL_PAYMENT', 'EXTENSION_PAYMENT'].includes(item.type) &&
-        settled(item),
-    )
-    .reduce((sum, item) => sum + item.amount, 0);
-  const received = mine
-    .filter((item) => item.type === 'RENTAL_RELEASE')
-    .reduce((sum, item) => sum + item.amount, 0);
-  const held = mine
-    .filter((item) => item.type === 'GUARANTEE_HOLD' && item.status === 'HELD')
-    .reduce((sum, item) => sum + item.amount, 0);
+  const { paid, received, held } = transactionTotals(
+    mine,
+    state.loans,
+    state.currentUserId ?? '',
+  );
   const itemTitle = (row: PaymentTransaction) => {
     const reservation = state.reservations.find(
       (item) => item.id === row.reservationId,
