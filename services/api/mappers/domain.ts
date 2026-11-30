@@ -320,9 +320,12 @@ export function mapLoan(row: BackendRow, reservation?: Reservation): Loan {
     borrowerId: text(row, 'prestatario_usuario_id'),
     lenderId: text(row, 'prestamista_usuario_id'),
     status: statusMap[text(row, 'estado')] ?? 'AWAITING_DELIVERY',
-    paymentStatus: text(row, 'pago_tarifa_confirmado_en')
-      ? 'PENDING_RELEASE'
-      : 'PENDING',
+    // Pagos libera la tarifa al prestamista cuando el prestatario confirma la recepción.
+    paymentStatus: !text(row, 'pago_tarifa_confirmado_en')
+      ? 'PENDING'
+      : text(row, 'recepcion_confirmada_en')
+        ? 'RELEASED'
+        : 'PENDING_RELEASE',
     guaranteeStatus: !row.garantia_requerida
       ? 'NOT_REQUIRED'
       : text(row, 'garantia_constituida_en')

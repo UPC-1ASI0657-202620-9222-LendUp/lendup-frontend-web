@@ -72,6 +72,11 @@ export const evidenceService = {
       body: photos.length ? body : report,
     });
   },
+  forLoan: (loanId: string, signal?: AbortSignal) =>
+    gatewayRequest<BackendRow[]>(endpoints.evidence.loanEvidence, {
+      params: { id: loanId },
+      signal,
+    }),
   list: (signal?: AbortSignal) =>
     gatewayRequest<BackendRow[]>(endpoints.evidence.incidents, { signal }),
   statement: (id: string, contenido: string) =>
