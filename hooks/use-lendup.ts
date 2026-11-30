@@ -636,13 +636,15 @@ export function useLendUp() {
     }
   };
   const cancelRequest = (id: string) =>
-    action(() => requestsService.cancel(id), 'results.request.cancelled', [
+    action(() => requestsService.cancel(id, 'Solicitud cancelada por el solicitante.'), 'results.request.cancelled', [
       queryKeys.requests,
     ]);
   const respondRequest = (id: string, accepted: boolean) =>
     action(
       () =>
-        accepted ? requestsService.accept(id) : requestsService.reject(id),
+        accepted
+          ? requestsService.accept(id)
+          : requestsService.reject(id, 'Solicitud rechazada por el propietario.'),
       accepted ? 'results.request.accepted' : 'results.request.rejected',
       [
         queryKeys.requests,
