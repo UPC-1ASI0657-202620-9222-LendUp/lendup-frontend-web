@@ -133,8 +133,8 @@ export function OperationAccessGuard({
 
 export function OwnershipGuard({ children }: { children: ReactNode }) {
   const { id } = useParams();
-  const { state, dataLoading } = useLendUp();
-  if (dataLoading) return <LoadingSkeleton />;
+  const { state, listingsLoading } = useLendUp();
+  if (listingsLoading) return <LoadingSkeleton />;
   const listing = state.listings.find((item) => item.id === id);
   return canManageListing(listing, state.currentUserId) ? (
     children
