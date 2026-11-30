@@ -273,7 +273,10 @@ export function isPaymentSettled(
   const guaranteeReady =
     reservation.snapshot.guaranteeAmount === 0 ||
     reservation.guaranteeStatus === 'HELD';
-  return reservation.paymentStatus === 'PENDING_RELEASE' && guaranteeReady;
+  return (
+    ['PENDING_RELEASE', 'RELEASED'].includes(reservation.paymentStatus) &&
+    guaranteeReady
+  );
 }
 
 export function canRetryPayment(status: string) {
