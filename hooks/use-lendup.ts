@@ -12,6 +12,7 @@ import { useLocation } from 'react-router-dom';
 import { FirebaseError } from 'firebase/app';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { authService } from '@/services/auth/auth.service';
+import { passwordResetOutcome } from '@/lib/password-reset';
 import { backendCatalogService } from '@/services/catalog-api.service';
 import { evidenceService } from '@/services/evidence.service';
 import { identityService } from '@/services/identity.service';
@@ -22,6 +23,10 @@ import { reputationService } from '@/services/reputation.service';
 import { requestsService } from '@/services/requests.service';
 import { reservationsService } from '@/services/reservations.service';
 import { DomainError } from '@/services/api/http-client';
+import {
+  isTrustedCheckoutUrl,
+  rememberCheckout,
+} from '@/lib/payments-checkout';
 import {
   mapCurrentStudent,
   mapIncident,
@@ -37,6 +42,8 @@ import {
 import type {
   BackendRow,
   CreatePublicationRequestDto,
+  PublicationSnapshotDto,
+  UpdatePublicationRequestDto,
 } from '@/services/api/dto/backend';
 import type { MessageKey } from '@/lib/i18n/types';
 import type {
@@ -46,6 +53,7 @@ import type {
   IncidentDecision,
   Listing,
   ListingStatus,
+  PaymentPurpose,
   User,
 } from '@/types/domain';
 
@@ -105,38 +113,56 @@ const queryKeys = {
 
 function publicationBody(
   listing: Partial<NewListing>,
-): Partial<CreatePublicationRequestDto> {
-  return {
-    ...(listing.category
-      ? { categoria_id: categoryIds[listing.category] }
-      : {}),
+): UpdatePublicationRequestDto {
+  const detalles: UpdatePublicationRequestDto['detalles'] = {
+    ...(listing.category ? { categoriaId: categoryIds[listing.category] } : {}),
     ...(listing.title ? { titulo: listing.title } : {}),
     ...(listing.description ? { descripcion: listing.description } : {}),
-    ...(listing.condition ? { condicion_objeto: listing.condition } : {}),
+    ...(listing.condition ? { condicionObjeto: listing.condition } : {}),
     ...(listing.universityId ? { universidad: listing.universityId } : {}),
     ...(listing.campus ? { campus: listing.campus } : {}),
     ...(listing.location ? { ubicacion: listing.location } : {}),
+  };
+  const condiciones: UpdatePublicationRequestDto['condiciones'] = {
     ...(listing.exchangePlace
-      ? { lugar_intercambio: listing.exchangePlace }
+      ? { lugarIntercambio: listing.exchangePlace }
       : {}),
     ...(listing.dailyRate !== undefined
-      ? { tarifa_diaria: listing.dailyRate }
+      ? { tarifaDiaria: listing.dailyRate }
       : {}),
     ...(listing.guaranteeAmount !== undefined
-      ? { garantia_monetaria: listing.guaranteeAmount }
+      ? { garantiaMonetaria: listing.guaranteeAmount }
       : {}),
-    moneda: 'PEN',
-    ...(listing.terms?.usage ? { condiciones_uso: listing.terms.usage } : {}),
+    ...(listing.terms?.usage ? { condicionesUso: listing.terms.usage } : {}),
     ...(listing.terms?.delivery
-      ? { condiciones_entrega: listing.terms.delivery }
+      ? { condicionesEntrega: listing.terms.delivery }
       : {}),
     ...(listing.terms?.returnPolicy
-      ? { condiciones_devolucion: listing.terms.returnPolicy }
+      ? { condicionesDevolucion: listing.terms.returnPolicy }
       : {}),
     ...(listing.terms?.cancellation
-      ? { condiciones_cancelacion: listing.terms.cancellation }
+      ? { condicionesCancelacion: listing.terms.cancellation }
       : {}),
   };
+  return {
+    ...(Object.keys(detalles).length ? { detalles } : {}),
+    ...(Object.keys(condiciones).length ? { condiciones } : {}),
+  };
+}
+
+function snapshotDiffers(
+  listing: Listing,
+  snapshot: PublicationSnapshotDto,
+): boolean {
+  return (
+    listing.dailyRate !== Number(snapshot.tarifa_diaria) ||
+    listing.guaranteeAmount !== Number(snapshot.garantia_monetaria ?? 0) ||
+    listing.exchangePlace !== snapshot.lugar_intercambio ||
+    listing.terms.usage !== snapshot.condiciones_uso ||
+    listing.terms.delivery !== snapshot.condiciones_entrega ||
+    listing.terms.returnPolicy !== snapshot.condiciones_devolucion ||
+    listing.terms.cancellation !== snapshot.condiciones_cancelacion
+  );
 }
 
 const incidentType = (type: Incident['type']) =>
@@ -165,7 +191,7 @@ export function useLendUp() {
 
   const listingsQuery = useQuery({
     queryKey: queryKeys.listings,
-    queryFn: ({ signal }) => backendCatalogService.search({}, signal),
+    queryFn: ({ signal }) => backendCatalogService.listings(signal),
     enabled,
   });
   const requestsQuery = useQuery({
@@ -190,7 +216,7 @@ export function useLendUp() {
   });
   const termsQuery = useQuery({
     queryKey: queryKeys.terms,
-    queryFn: ({ signal }) => backendCatalogService.terms(signal),
+    queryFn: ({ signal }) => identityService.terms(signal),
     enabled: true,
     staleTime: 60_000,
   });
@@ -437,6 +463,16 @@ export function useLendUp() {
         : failure();
     }
   };
+  const requestPasswordReset = async (email: string): Promise<ActionResult> => {
+    try {
+      await authService.sendPasswordReset(email.trim());
+      return passwordResetOutcome();
+    } catch (reason) {
+      return passwordResetOutcome(
+        reason instanceof FirebaseError ? reason.code : undefined,
+      );
+    }
+  };
   const logout = async () => {
     await authService.logout();
     queryClient.clear();
@@ -510,9 +546,14 @@ export function useLendUp() {
   };
   const createListing = async (listing: NewListing) => {
     try {
-      const row = await backendCatalogService.create(
-        publicationBody(listing) as CreatePublicationRequestDto,
-      );
+      const body = publicationBody(listing);
+      const row = await backendCatalogService.create({
+        detalles: body.detalles as CreatePublicationRequestDto['detalles'],
+        condiciones: {
+          ...body.condiciones,
+          moneda: 'PEN',
+        } as CreatePublicationRequestDto['condiciones'],
+      });
       await invalidate(queryKeys.listings);
       return success('results.listing.published', String(row.id ?? ''));
     } catch (reason) {
@@ -563,17 +604,37 @@ export function useLendUp() {
       'results.availability.deleted',
       [queryKeys.listings],
     );
-  const createRequest = (
+  const createRequest = async (
     listingId: string,
     startAt: string,
     endAt: string,
     _message?: string,
-  ) =>
-    action(
-      () => requestsService.create(listingId, startAt, endAt),
-      'results.request.created',
-      [queryKeys.requests],
-    );
+  ) => {
+    try {
+      // Catálogo es la fuente de las condiciones: se envía su snapshot tal cual.
+      const snapshot = await backendCatalogService.snapshot(
+        listingId,
+        startAt,
+        endAt,
+      );
+      if (snapshot.estado !== 'ACTIVA' || !snapshot.periodo_ofrecido)
+        return failure('results.request.listingUnavailable');
+      const shown = listings.find((listing) => listing.id === listingId);
+      if (shown && snapshotDiffers(shown, snapshot)) {
+        await invalidate(queryKeys.listings);
+        return failure('results.request.conditionsChanged');
+      }
+      await requestsService.create(listingId, startAt, endAt, {
+        snapshot_id: snapshot.snapshot_id,
+        snapshot_hash: snapshot.snapshot_hash,
+        aceptada: true,
+      });
+      await invalidate(queryKeys.requests);
+      return success('results.request.created');
+    } catch (reason) {
+      return failureFrom(reason);
+    }
+  };
   const cancelRequest = (id: string) =>
     action(() => requestsService.cancel(id), 'results.request.cancelled', [
       queryKeys.requests,
@@ -596,25 +657,56 @@ export function useLendUp() {
       'results.reservation.cancelled',
       [queryKeys.reservations, queryKeys.loans],
     );
+  // lendup-payments-service creates a PENDIENTE transaction and a Checkout Pro preference; the
+  // payment is confirmed later by the Mercado Pago webhook, so here we only send the user there.
+  // Asking again while it is still pending returns the same transaction and checkout_url.
+  const startCheckout = async (
+    operation: () => Promise<BackendRow>,
+    checkout: { loanId: string; reservationId?: string; purpose: PaymentPurpose },
+  ): Promise<ActionResult> => {
+    try {
+      const transaction = await operation();
+      const transactionId = String(transaction.id ?? '');
+      if (
+        transaction.estado === 'PENDIENTE' &&
+        isTrustedCheckoutUrl(transaction.checkout_url)
+      ) {
+        rememberCheckout({
+          ...checkout,
+          transactionId,
+          startedAt: new Date().toISOString(),
+        });
+        window.location.assign(transaction.checkout_url);
+        return success('results.payment.redirecting', transactionId);
+      }
+      await invalidate(queryKeys.loans, queryKeys.reservations, [
+        'transactions',
+      ]);
+      return transaction.estado === 'CONFIRMADA'
+        ? success('results.payment.alreadyConfirmed', transactionId)
+        : failure('results.payment.checkoutUnavailable');
+    } catch (reason) {
+      return failureFrom(reason);
+    }
+  };
   const holdGuarantee = async (reservationId: string, methodId: string) => {
     const loan = loans.find((item) => item.reservationId === reservationId);
     if (!loan) return failure();
-    return action(
+    return startCheckout(
       () =>
         backendPaymentsService.guarantee(
           loan.id,
           methodId,
           crypto.randomUUID(),
         ),
-      'results.payment.guaranteeConfirmed',
-      [queryKeys.loans, queryKeys.reservations, ['transactions']],
+      { loanId: loan.id, reservationId, purpose: 'GUARANTEE' },
     );
   };
   const payRental = async (reservationId: string, methodId: string) => {
     const reservation = reservations.find((item) => item.id === reservationId);
     const loan = loans.find((item) => item.reservationId === reservationId);
     if (!loan || !reservation) return failure();
-    return action(
+    return startCheckout(
       () =>
         backendPaymentsService.pay({
           prestamo_id: loan.id,
@@ -623,8 +715,26 @@ export function useLendUp() {
           medio_pago_seleccionado: methodId,
           clave_idempotencia: crypto.randomUUID(),
         }),
-      'results.payment.rentalConfirmed',
-      [queryKeys.loans, queryKeys.reservations, ['transactions']],
+      { loanId: loan.id, reservationId, purpose: 'RENTAL' },
+    );
+  };
+  const payExtension = async (loanId: string, methodId: string) => {
+    const loan = loans.find((item) => item.id === loanId);
+    const extension = loan?.extensions.find(
+      (item) => item.status === 'PAYMENT_PENDING',
+    );
+    if (!loan || !extension) return failure();
+    return startCheckout(
+      () =>
+        backendPaymentsService.pay({
+          prestamo_id: loan.id,
+          cambio_fecha_prestamo_id: extension.id,
+          tipo: 'PAGO_EXTENSION',
+          monto: extension.additionalCost,
+          medio_pago_seleccionado: methodId,
+          clave_idempotencia: crypto.randomUUID(),
+        }),
+      { loanId: loan.id, purpose: 'EXTENSION' },
     );
   };
   const recordDelivery = async (
@@ -635,12 +745,7 @@ export function useLendUp() {
     if (!loan) return failure();
     try {
       for (const item of evidence.filter((entry) => entry.file)) {
-        await evidenceService.upload(
-          loan.id,
-          'ENTREGA',
-          item.file!,
-          item.id,
-        );
+        await evidenceService.upload(loan.id, 'ENTREGA', item.file!, item.id);
       }
       for (const item of evidence.filter(
         (entry) => entry.type === 'NOTE' && entry.description.trim(),
@@ -678,12 +783,7 @@ export function useLendUp() {
   ) => {
     try {
       for (const item of evidence.filter((entry) => entry.file)) {
-        await evidenceService.upload(
-          loanId,
-          'DEVOLUCION',
-          item.file!,
-          item.id,
-        );
+        await evidenceService.upload(loanId, 'DEVOLUCION', item.file!, item.id);
       }
       if (notes.trim()) {
         await evidenceService.create(loanId, {
@@ -834,6 +934,7 @@ export function useLendUp() {
     termsError: termsQuery.isError,
     retryTerms: () => termsQuery.refetch(),
     login,
+    requestPasswordReset,
     logout,
     registerUser,
     requestVerification,
@@ -855,7 +956,7 @@ export function useLendUp() {
     confirmReceipt,
     requestExtension: unsupported,
     respondExtension: unsupported,
-    payExtension: unsupported,
+    payExtension,
     proposeReschedule,
     respondReschedule: unsupported,
     recordReturn,

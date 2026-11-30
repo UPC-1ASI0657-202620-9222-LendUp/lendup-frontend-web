@@ -10,15 +10,40 @@ export const endpoints = {
       path: '/estudiantes/me/aceptacion-terminos',
     },
     student: { method: 'GET', path: '/estudiantes/{id}' },
+    terms: { method: 'GET', path: '/documentos/terminos' },
   },
   catalog: {
-    uploadImage: { method: 'POST', path: '/catalogo/publicaciones/{id}/imagenes' },
-    deleteImage: { method: 'DELETE', path: '/catalogo/publicaciones/{id}/imagenes/{imageId}' },
+    categories: { method: 'GET', path: '/catalogo/categorias' },
+    search: { method: 'GET', path: '/catalogo/publicaciones' },
+    mine: { method: 'GET', path: '/catalogo/mis-publicaciones' },
+    detail: { method: 'GET', path: '/catalogo/publicaciones/{id}' },
     create: { method: 'POST', path: '/catalogo/publicaciones' },
-    update: { method: 'PUT', path: '/catalogo/publicaciones/{id}' },
-    changeStatus: { method: 'PATCH', path: '/catalogo/publicaciones/{id}/estado' },
-    availability: { method: 'POST', path: '/catalogo/publicaciones/{id}/disponibilidades' },
-    availabilityList: { method: 'GET', path: '/catalogo/publicaciones/{id}/disponibilidades' },
+    update: { method: 'PATCH', path: '/catalogo/publicaciones/{id}' },
+    changeStatus: {
+      method: 'PATCH',
+      path: '/catalogo/publicaciones/{id}/estado',
+    },
+    snapshot: {
+      method: 'GET',
+      path: '/catalogo/publicaciones/{id}/snapshot',
+    },
+    images: { method: 'GET', path: '/catalogo/publicaciones/{id}/imagenes' },
+    uploadImage: {
+      method: 'POST',
+      path: '/catalogo/publicaciones/{id}/imagenes',
+    },
+    deleteImage: {
+      method: 'DELETE',
+      path: '/catalogo/publicaciones/{id}/imagenes/{imageId}',
+    },
+    availability: {
+      method: 'POST',
+      path: '/catalogo/publicaciones/{id}/disponibilidades',
+    },
+    availabilityList: {
+      method: 'GET',
+      path: '/catalogo/publicaciones/{id}/disponibilidades',
+    },
     availabilityUpdate: {
       method: 'PUT',
       path: '/catalogo/publicaciones/{id}/disponibilidades/{slotId}',
@@ -27,9 +52,6 @@ export const endpoints = {
       method: 'DELETE',
       path: '/catalogo/publicaciones/{id}/disponibilidades/{slotId}',
     },
-    search: { method: 'GET', path: '/catalogo/publicaciones' },
-    detail: { method: 'GET', path: '/catalogo/publicaciones/{id}' },
-    terms: { method: 'GET', path: '/documentos/terminos' },
   },
   requests: {
     createRequest: { method: 'POST', path: '/solicitudes' },

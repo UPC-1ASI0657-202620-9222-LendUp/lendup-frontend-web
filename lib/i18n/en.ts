@@ -95,6 +95,20 @@ export const en: Messages = {
       submit: 'Sign in',
       submitting: 'Signing in…',
       noAccount: "Don't have an account yet?",
+      forgotPassword: 'Forgot your password?',
+    },
+    reset: {
+      title: 'Reset your password',
+      description:
+        'Enter your university email and we will send you a link to create a new password.',
+      submit: 'Send link',
+      submitting: 'Sending…',
+      backToLogin: 'Back to sign in',
+      errors: {
+        invalidEmail: 'Enter a valid email.',
+        tooManyRequests: 'Too many attempts. Wait a few minutes and try again.',
+        network: 'We could not connect. Check your connection and retry.',
+      },
     },
     register: {
       completeTitle: 'Complete your university profile',
@@ -621,7 +635,7 @@ export const en: Messages = {
     },
     methodHints: {
       CARD: 'Visa, Mastercard or American Express',
-      WALLET: 'Immediate confirmation with a recorded receipt',
+      WALLET: 'Mercado Pago opens to complete the payment',
       ACCOUNT_MONEY: 'Available balance in your account',
       CASH: 'Code to pay at agents or online banking',
     },
@@ -639,10 +653,11 @@ export const en: Messages = {
     rentalLocked: 'Available once the security deposit is placed.',
     guaranteeDone: 'Deposit placed successfully.',
     rentalDone: 'Rate payment approved.',
-    payWithProvider: 'Confirm payment of {amount}',
-    processing: 'Processing payment…',
+    payWithProvider: 'Pay {amount} with Mercado Pago',
+    resumeWithProvider: 'Continue the payment in Mercado Pago',
+    processing: 'Opening Mercado Pago…',
     providerPending:
-      'The operation was recorded and is being confirmed.',
+      'There is a payment started in Mercado Pago. If you already paid, the confirmation arrives in a few seconds; otherwise you can continue it.',
     allDone:
       'Done: payment and deposit are confirmed. The lender can now record the handover.',
     security:
@@ -652,6 +667,32 @@ export const en: Messages = {
     closedTitle: 'This reservation no longer accepts payments',
     closedDescription:
       'The reservation was cancelled or the loan already started.',
+  },
+  paymentReturn: {
+    eyebrow: 'Mercado Pago',
+    continue: 'Continue',
+    tryAgain: 'Try again',
+    viewTransactions: 'View my transactions',
+    unknownTitle: 'We could not identify the payment',
+    unknownDescription:
+      'Check its status in your transactions; it is updated when Mercado Pago confirms it.',
+    confirmed: {
+      title: 'Payment confirmed',
+      description: 'Mercado Pago confirmed the payment and LendUp recorded it.',
+      status: 'Confirmed',
+    },
+    rejected: {
+      title: 'The payment was not completed',
+      description:
+        'Mercado Pago did not approve the payment or it was cancelled. You can try again.',
+      status: 'Not completed',
+    },
+    pending: {
+      title: 'We are confirming your payment',
+      description:
+        'Mercado Pago is processing it. This page updates by itself; you can also come back later.',
+      status: 'Pending confirmation',
+    },
   },
   delivery: {
     eyebrow: 'Item handover',
@@ -1398,6 +1439,8 @@ export const en: Messages = {
   results: {
     auth: {
       signedIn: 'Signed in.',
+      resetSent:
+        'If the email is registered, we sent you a link to change your password. Also check your spam folder.',
       registered: 'Account created successfully.',
     },
     verification: {
@@ -1436,6 +1479,8 @@ export const en: Messages = {
       invalidRange: 'The end date must be after the start date.',
       pastStart: 'The period must start in the future.',
       periodTaken: 'That period was already reserved by another request.',
+      conditionsChanged:
+        'The lender changed the conditions while you were reviewing them. Review them again and accept once more.',
     },
     reservation: {
       cancelled:
@@ -1447,6 +1492,10 @@ export const en: Messages = {
     payment: {
       guaranteeConfirmed: 'Security deposit confirmed successfully.',
       rentalConfirmed: 'Rate payment confirmed successfully.',
+      redirecting: 'Taking you to Mercado Pago to complete the payment.',
+      alreadyConfirmed: 'This payment was already confirmed.',
+      checkoutUnavailable:
+        'Mercado Pago is not available right now. Try again in a few minutes.',
     },
     delivery: {
       recorded:

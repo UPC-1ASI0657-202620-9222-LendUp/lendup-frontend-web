@@ -133,7 +133,14 @@ function availabilitySlots(row: BackendRow): Listing['availabilitySlots'] {
   });
 }
 
+const section = (row: BackendRow, key: string): BackendRow =>
+  row[key] && typeof row[key] === 'object' ? (row[key] as BackendRow) : {};
+
+// Catálogo responde { id, propietarioUsuarioId, detalles{}, condiciones{},
+// estado, disponibilidades[] } en camelCase; `imagenes` lo adjunta el servicio.
 export function mapListing(row: BackendRow): Listing {
+  const details = section(row, 'detalles');
+  const conditions = section(row, 'condiciones');
   const images = (
     Array.isArray(row.imagenes) ? row.imagenes : []
   ) as BackendRow[];
@@ -144,21 +151,21 @@ export function mapListing(row: BackendRow): Listing {
       id: text(image, 'id'),
       type: 'PHOTO' as const,
       url: text(image, 'url'),
-      name: text(row, 'titulo'),
+      name: text(details, 'titulo'),
     }));
   return {
     id: text(row, 'id'),
-    ownerId: text(row, 'propietario_usuario_id'),
-    title: text(row, 'titulo'),
-    category: categoryCodeForId(text(row, 'categoria_id')),
-    description: text(row, 'descripcion'),
-    condition: condition(text(row, 'condicion_objeto')),
-    universityId: text(row, 'universidad'),
-    campus: text(row, 'campus'),
-    location: text(row, 'ubicacion'),
-    exchangePlace: text(row, 'lugar_intercambio'),
-    dailyRate: number(row, 'tarifa_diaria'),
-    guaranteeAmount: number(row, 'garantia_monetaria'),
+    ownerId: text(row, 'propietarioUsuarioId'),
+    title: text(details, 'titulo'),
+    category: categoryCodeForId(text(details, 'categoriaId')),
+    description: text(details, 'descripcion'),
+    condition: condition(text(details, 'condicionObjeto')),
+    universityId: text(details, 'universidad'),
+    campus: text(details, 'campus'),
+    location: text(details, 'ubicacion'),
+    exchangePlace: text(conditions, 'lugarIntercambio'),
+    dailyRate: number(conditions, 'tarifaDiaria'),
+    guaranteeAmount: number(conditions, 'garantiaMonetaria'),
     status:
       text(row, 'estado') === 'PAUSADA'
         ? 'PAUSED'
@@ -169,12 +176,13 @@ export function mapListing(row: BackendRow): Listing {
     media,
     availabilitySlots: availabilitySlots(row),
     terms: {
-      usage: text(row, 'condiciones_uso'),
-      delivery: text(row, 'condiciones_entrega'),
-      returnPolicy: text(row, 'condiciones_devolucion'),
-      cancellation: text(row, 'condiciones_cancelacion'),
+      usage: text(conditions, 'condicionesUso'),
+      delivery: text(conditions, 'condicionesEntrega'),
+      returnPolicy: text(conditions, 'condicionesDevolucion'),
+      cancellation: text(conditions, 'condicionesCancelacion'),
     },
-    createdAt: instant(row, 'creado_en'),
+    // Catálogo no expone fecha de creación.
+    createdAt: new Date(0).toISOString(),
   };
 }
 
@@ -262,6 +270,12 @@ export function mapReservation(
 
 const childRows = (row: BackendRow, key: string): BackendRow[] =>
   Array.isArray(row[key]) ? (row[key] as BackendRow[]) : [];
+const childRow = (row: BackendRow, key: string): BackendRow | undefined => {
+  const value = row[key];
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as BackendRow)
+    : undefined;
+};
 export function mapEvidence(row: BackendRow): Evidence {
   const note = text(row, 'observacion');
   return {
@@ -413,14 +427,17 @@ export function mapIncident(row: BackendRow): Incident {
 export function mapNotification(row: BackendRow): AppNotification {
   const origin = text(row, 'origen_tipo');
   const originId = text(row, 'origen_id');
-  const href =
-    origin === 'RESERVA'
-      ? `/reservations/${originId}`
-      : origin === 'PRESTAMO'
-        ? `/loans/${originId}`
-        : origin === 'INCIDENCIA'
-          ? `/incidents/${originId}`
-          : '/notifications';
+  // PAGO and GARANTIA carry the transaction or guarantee id and EXTENSION the date-change id, not the loan id.
+  const links: Record<string, string> = {
+    SOLICITUD: '/requests',
+    RESERVA: `/reservations/${originId}`,
+    PRESTAMO: `/loans/${originId}`,
+    EXTENSION: '/loans',
+    PAGO: '/transactions',
+    GARANTIA: '/transactions',
+    INCIDENCIA: `/incidents/${originId}`,
+  };
+  const href = links[origin] ?? '/notifications';
   return {
     id: text(row, 'id'),
     userId: text(row, 'destinatario_usuario_id'),
@@ -442,9 +459,28 @@ export function mapTransaction(
     PAGO_TARIFA: 'RENTAL_PAYMENT',
     PAGO_EXTENSION: 'EXTENSION_PAYMENT',
     CONSTITUCION_GARANTIA: 'GUARANTEE_HOLD',
+    LIBERACION_TARIFA: 'RENTAL_RELEASE',
+    DEVOLUCION_GARANTIA: 'GUARANTEE_RELEASE',
+    RETENCION_GARANTIA: 'GUARANTEE_PARTIAL_CAPTURE',
+    REEMBOLSO_TARIFA: 'REFUND',
+  };
+  const type = types[text(row, 'tipo')] ?? 'RENTAL_PAYMENT';
+  // lendup-payments-service uses PENDIENTE, CONFIRMADA, RECHAZADA, CANCELADA and FALLIDA; what
+  // "confirmed" means depends on the transaction type. The Sprint 1 states stay for older rows.
+  const confirmed: Record<PaymentTransaction['type'], PaymentTransaction['status']> = {
+    RENTAL_PAYMENT: 'PENDING_RELEASE',
+    EXTENSION_PAYMENT: 'PENDING_RELEASE',
+    GUARANTEE_HOLD: 'HELD',
+    RENTAL_RELEASE: 'RELEASED',
+    GUARANTEE_RELEASE: 'RELEASED',
+    GUARANTEE_PARTIAL_CAPTURE: 'PARTIALLY_CAPTURED',
+    GUARANTEE_CAPTURE: 'CAPTURED',
+    REFUND: 'REFUNDED',
   };
   const statuses: Record<string, PaymentTransaction['status']> = {
     PENDIENTE: 'PENDING',
+    CONFIRMADA: confirmed[type],
+    RECHAZADA: 'FAILED',
     PROCESANDO: 'PROCESSING',
     PENDIENTE_LIBERACION: 'PENDING_RELEASE',
     LIBERADA: 'RELEASED',
@@ -455,6 +491,20 @@ export function mapTransaction(
     AFECTADA_PARCIALMENTE: 'PARTIALLY_CAPTURED',
     AFECTADA: 'CAPTURED',
   };
+  // A confirmed guarantee payment follows its guarantee afterwards (returned, retained...).
+  const guarantee = childRow(row, 'garantia');
+  const guaranteeStatuses: Record<string, PaymentTransaction['status']> = {
+    DEVUELTA: 'RELEASED',
+    AFECTADA_PARCIALMENTE: 'PARTIALLY_CAPTURED',
+    AFECTADA_TOTALMENTE: 'CAPTURED',
+  };
+  const status =
+    type === 'GUARANTEE_HOLD' &&
+    text(row, 'estado') === 'CONFIRMADA' &&
+    guarantee &&
+    guaranteeStatuses[text(guarantee, 'estado')]
+      ? guaranteeStatuses[text(guarantee, 'estado')]
+      : (statuses[text(row, 'estado')] ?? 'PENDING');
   return {
     id: text(row, 'id'),
     userId,
@@ -462,12 +512,12 @@ export function mapTransaction(
     incidentId: text(row, 'incidencia_id') || undefined,
     createdAt: instant(row, 'solicitada_en'),
     updatedAt: instant(row, 'actualizada_en'),
-    type: types[text(row, 'tipo')] ?? 'RENTAL_PAYMENT',
+    type,
     amount: number(row, 'monto'),
     currency: 'PEN',
     method: text(row, 'medio_pago_seleccionado'),
     providerReference: text(row, 'referencia_proveedor'),
-    status: statuses[text(row, 'estado')] ?? 'PENDING',
+    status,
   };
 }
 
