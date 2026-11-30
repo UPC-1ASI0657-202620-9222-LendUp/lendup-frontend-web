@@ -107,3 +107,30 @@ test('a loan knows who already rated it, from the reputation service', () => {
   assert.equal(mayRateLoan(rated, 'borrower'), false);
   assert.equal(mayRateLoan(rated, 'lender'), true);
 });
+
+test('a guarantee affected by an incident shows as partially or totally applied', () => {
+  const held = mapLoan(
+    loan({
+      estado: 'FINALIZADO',
+      garantia_requerida: true,
+      garantia_constituida_en: '2026-11-30T03:31:00Z',
+    }),
+  );
+  const tx = (tipo: string, monto: number) =>
+    mapTransaction(
+      { id: tipo, prestamo_id: 'loan', tipo, estado: 'CONFIRMADA', monto },
+      'borrower',
+    );
+  assert.equal(
+    withMoneyFromTransactions(held, [
+      tx('RETENCION_GARANTIA', 60),
+      tx('DEVOLUCION_GARANTIA', 40),
+    ]).guaranteeStatus,
+    'PARTIALLY_CAPTURED',
+  );
+  assert.equal(
+    withMoneyFromTransactions(held, [tx('RETENCION_GARANTIA', 100)])
+      .guaranteeStatus,
+    'CAPTURED',
+  );
+});
