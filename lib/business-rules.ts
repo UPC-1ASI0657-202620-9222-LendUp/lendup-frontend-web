@@ -283,6 +283,14 @@ export function canRetryPayment(status: string) {
   return ['PENDING', 'FAILED', 'CANCELLED'].includes(status);
 }
 
+/** The AI comparison is a tool for the lender, who receives the object back and may report damage. */
+export function mayAnalyzeEvidence(
+  loan: Pick<Loan, 'lenderId'>,
+  userId: string,
+) {
+  return loan.lenderId === userId;
+}
+
 export function mayRateLoan(loan: Loan, userId: string) {
   return (
     loan.status === 'COMPLETED' &&
