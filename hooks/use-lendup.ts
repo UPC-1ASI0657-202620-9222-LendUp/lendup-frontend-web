@@ -16,6 +16,7 @@ import { authService } from '@/services/auth/auth.service';
 import { passwordResetOutcome } from '@/lib/password-reset';
 import { withLoanEvidence } from '@/lib/loan-evidence';
 import { withMoneyFromTransactions } from '@/lib/loan-money';
+import { withRatedBy } from '@/lib/loan-ratings';
 import { backendCatalogService } from '@/services/catalog-api.service';
 import { evidenceService } from '@/services/evidence.service';
 import { identityService } from '@/services/identity.service';
@@ -375,7 +376,7 @@ export function useLendUp() {
     (query.data ?? []).map((row) => mapTransaction(row, currentUser?.id ?? '')),
   );
   const settledLoans = loans.map((loan) =>
-    withMoneyFromTransactions(loan, transactions),
+    withRatedBy(withMoneyFromTransactions(loan, transactions), ratings),
   );
   const termsAccepted = Boolean(
     termsQuery.data?.version_terminos &&
@@ -904,12 +905,19 @@ export function useLendUp() {
       ],
     );
   };
-  const rateLoan = (loanId: string, stars: number, comment: string) =>
-    action(
+  const rateLoan = async (loanId: string, stars: number, comment: string) => {
+    const result = await action(
       () => reputationService.rate(loanId, stars, comment),
       'results.rating.saved',
       [['reputation']],
     );
+    // Reputación responde 409 si ya calificaste: se refresca para ocultar el botón.
+    if (!result.ok && result.message === 'httpErrors.CONFLICT') {
+      await invalidate(['reputation']);
+      return failure('results.rating.alreadyRated');
+    }
+    return result;
+  };
   const markNotification = async (id?: string) => {
     const unread = state.notifications.filter(
       (item) => !item.read && (!id || item.id === id),

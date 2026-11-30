@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withLoanEvidence } from '../lib/loan-evidence.ts';
 import { withMoneyFromTransactions } from '../lib/loan-money.ts';
+import { withRatedBy } from '../lib/loan-ratings.ts';
+import { mayRateLoan } from '../lib/business-rules.ts';
 import { mapLoan, mapTransaction } from '../services/api/mappers/domain.ts';
 
 const loan = (fields: Record<string, unknown> = {}) => ({
@@ -91,4 +93,17 @@ test('the guarantee shows as returned once Pagos returned it', () => {
     ]).guaranteeStatus,
     'HELD',
   );
+});
+
+test('a loan knows who already rated it, from the reputation service', () => {
+  const completed = mapLoan(loan({ estado: 'FINALIZADO' }));
+  assert.deepEqual(completed.ratedBy, []);
+  const rated = withRatedBy(completed, [
+    { loanId: 'loan', authorId: 'borrower' },
+    { loanId: 'loan', authorId: 'borrower' },
+    { loanId: 'other-loan', authorId: 'lender' },
+  ]);
+  assert.deepEqual(rated.ratedBy, ['borrower']);
+  assert.equal(mayRateLoan(rated, 'borrower'), false);
+  assert.equal(mayRateLoan(rated, 'lender'), true);
 });
