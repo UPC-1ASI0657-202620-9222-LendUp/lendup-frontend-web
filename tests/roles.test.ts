@@ -42,3 +42,35 @@ test('transaction totals count each amount only for its side of the loan', async
   assert.deepEqual(transactionTotals(all, loans, 'me'), { paid: 30, received: 0, held: 100 });
   assert.deepEqual(transactionTotals(all, loans, 'other'), { paid: 0, received: 15, held: 0 });
 });
+
+test('each transaction row shows its final state and a + only for money the user receives', async () => {
+  const { settledTransactions, isIncomingFor } = await import('../lib/transaction-totals.ts');
+  const { mapTransaction } = await import('../services/api/mappers/domain.ts');
+  const tx = (loan: string, tipo: string, monto: number) =>
+    mapTransaction({ id: `${loan}-${tipo}`, prestamo_id: loan, tipo, estado: 'CONFIRMADA', monto }, 'me');
+  const rows = settledTransactions([
+    tx('l1', 'PAGO_TARIFA', 15),
+    tx('l1', 'LIBERACION_TARIFA', 15),
+    tx('l1', 'CONSTITUCION_GARANTIA', 100),
+    tx('l1', 'DEVOLUCION_GARANTIA', 100),
+    tx('l2', 'CONSTITUCION_GARANTIA', 100),
+    tx('l2', 'RETENCION_GARANTIA', 60),
+    tx('l2', 'DEVOLUCION_GARANTIA', 40),
+    tx('l3', 'PAGO_TARIFA', 15),
+    tx('l3', 'CONSTITUCION_GARANTIA', 100),
+  ]);
+  const status = (id: string) => rows.find((row) => row.id === id)?.status;
+  assert.equal(status('l1-PAGO_TARIFA'), 'RELEASED');
+  assert.equal(status('l1-CONSTITUCION_GARANTIA'), 'RELEASED');
+  assert.equal(status('l2-CONSTITUCION_GARANTIA'), 'PARTIALLY_CAPTURED');
+  assert.equal(status('l3-PAGO_TARIFA'), 'PENDING_RELEASE');
+  assert.equal(status('l3-CONSTITUCION_GARANTIA'), 'HELD');
+
+  const loans = [{ id: 'l1', lenderId: 'lender', borrowerId: 'me' }];
+  const release = rows.find((row) => row.id === 'l1-LIBERACION_TARIFA')!;
+  const refund = rows.find((row) => row.id === 'l1-DEVOLUCION_GARANTIA')!;
+  assert.equal(isIncomingFor(release, loans, 'me'), false);
+  assert.equal(isIncomingFor(release, loans, 'lender'), true);
+  assert.equal(isIncomingFor(refund, loans, 'me'), true);
+  assert.equal(isIncomingFor(refund, loans, 'lender'), false);
+});
