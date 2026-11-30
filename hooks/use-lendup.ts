@@ -14,6 +14,7 @@ import { FirebaseError } from 'firebase/app';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { authService } from '@/services/auth/auth.service';
 import { passwordResetOutcome } from '@/lib/password-reset';
+import { withLoanEvidence } from '@/lib/loan-evidence';
 import { backendCatalogService } from '@/services/catalog-api.service';
 import { evidenceService } from '@/services/evidence.service';
 import { identityService } from '@/services/identity.service';
@@ -207,7 +208,10 @@ export function useLendUp() {
   });
   const loansQuery = useQuery({
     queryKey: queryKeys.loans,
-    queryFn: ({ signal }) => loansService.list(undefined, signal),
+    queryFn: async ({ signal }) =>
+      withLoanEvidence(await loansService.list(undefined, signal), (id) =>
+        evidenceService.forLoan(id, signal),
+      ),
     enabled,
   });
   const notificationsQuery = useQuery({
