@@ -67,6 +67,7 @@ import {
   extensionCost,
   isPaymentSettled,
   loanNextAction,
+  mayAnalyzeEvidence,
   type LoanNextAction,
 } from '@/lib/business-rules';
 import { campusCoordinates, findUniversity } from '@/services/catalog.service';
@@ -1858,11 +1859,13 @@ export function LoanDetailPage() {
             items={loan.evidence.filter((item) => item.phase === 'FINAL')}
           />
         </div>
-        <AnalysisPanel
-          analysis={analysis}
-          evidence={loan.evidence}
-          onAnalyze={run}
-        />
+        {mayAnalyzeEvidence(loan, user.id) && (
+          <AnalysisPanel
+            analysis={analysis}
+            evidence={loan.evidence}
+            onAnalyze={run}
+          />
+        )}
       </section>
       <section className="panel">
         <p className="eyebrow">{t('loanDetail.incidents')}</p>
