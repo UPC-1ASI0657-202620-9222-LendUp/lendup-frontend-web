@@ -112,6 +112,37 @@ test('only https Mercado Pago pages are followed after creating a payment', () =
     assert.equal(isTrustedCheckoutUrl(url), false, String(url));
 });
 
+test('the simulated checkout is followed only on the configured gateway', () => {
+  const gateway = 'https://gateway.lendup.example/api/v1';
+  const simulator = '/api/v1/simulador/mercado-pago/checkout/eb7ade2d';
+  assert.ok(
+    isTrustedCheckoutUrl(`https://gateway.lendup.example${simulator}`, gateway),
+  );
+  for (const url of [
+    // Same path on another host, or the gateway without https.
+    `https://evil.example${simulator}`,
+    `http://gateway.lendup.example${simulator}`,
+    // Another page of the gateway is not a checkout.
+    'https://gateway.lendup.example/api/v1/pagos',
+    'https://gateway.lendup.example/api/v1/simulador/mercado-pago/../../pagos',
+  ])
+    assert.equal(isTrustedCheckoutUrl(url, gateway), false, url);
+  // Without a gateway, the simulator is never followed.
+  assert.equal(
+    isTrustedCheckoutUrl(`https://gateway.lendup.example${simulator}`),
+    false,
+  );
+});
+
+test('a local gateway may serve the simulator over http', () => {
+  assert.ok(
+    isTrustedCheckoutUrl(
+      'http://localhost:8090/api/v1/simulador/mercado-pago/checkout/eb7ade2d',
+      'http://localhost:8090/api/v1',
+    ),
+  );
+});
+
 test('the return page trusts the transaction state, not the URL', () => {
   assert.equal(checkoutOutcome('CONFIRMADA'), 'CONFIRMED');
   assert.equal(checkoutOutcome('RECHAZADA'), 'REJECTED');

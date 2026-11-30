@@ -6,6 +6,7 @@ import {
   economicBreakdown,
   reconcileReservationsWithLoans,
 } from '@/lib/business-rules';
+import { appConfig } from '@/config/app-config';
 import { categoryIds } from '@/config/reference-data';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
@@ -669,7 +670,10 @@ export function useLendUp() {
       const transactionId = String(transaction.id ?? '');
       if (
         transaction.estado === 'PENDIENTE' &&
-        isTrustedCheckoutUrl(transaction.checkout_url)
+        isTrustedCheckoutUrl(
+          transaction.checkout_url,
+          appConfig.apiGatewayUrl,
+        )
       ) {
         rememberCheckout({
           ...checkout,
